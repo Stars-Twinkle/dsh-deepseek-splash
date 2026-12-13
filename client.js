@@ -269,6 +269,9 @@ window.__ModuleLoader__.load({
       const [data, setData] = useState(null)
       const [stage, setStage] = useState(0)
       const [progress, setProgress] = useState(0)
+      const [motionSpeed] = useState(function () {
+        return typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 0.4 : 1
+      })
       const [exiting, setExiting] = useState(false)
       const [done, setDone] = useState(function () {
         return splashSettled
@@ -309,11 +312,7 @@ window.__ModuleLoader__.load({
             setDone(true)
             return undefined
           }
-          const reduced =
-            typeof window !== 'undefined' &&
-            typeof window.matchMedia === 'function' &&
-            window.matchMedia('(prefers-reduced-motion: reduce)').matches
-          const speed = reduced ? 0.4 : 1
+          const speed = motionSpeed
           const timers = []
           const at = function (ms, fn) {
             timers.push(window.setTimeout(fn, Math.round(ms * speed)))
@@ -378,11 +377,12 @@ window.__ModuleLoader__.load({
 
       useEffect(
         function () {
+          if (exiting || done || stage >= 4) return undefined
           let raf = 0
-          const start = typeof performance !== 'undefined' ? performance.now() : Date.now()
+          const start = performance.now()
           const tick = function (now) {
-            const ratio = Math.min(1, (now - start) / 7000)
-            setProgress(Math.round(ratio * 100))
+            const ratio = Math.min(1, (now - start) / (7000 * motionSpeed))
+            setProgress(value => Math.max(value, Math.round(ratio * 100)))
             if (ratio < 1) raf = window.requestAnimationFrame(tick)
           }
           raf = window.requestAnimationFrame(tick)
@@ -390,7 +390,7 @@ window.__ModuleLoader__.load({
             window.cancelAnimationFrame(raf)
           }
         },
-        [],
+        [motionSpeed, exiting, done, stage >= 4],
       )
 
       useEffect(
@@ -486,7 +486,7 @@ window.__ModuleLoader__.load({
         setProgress(100)
         window.setTimeout(function () {
           setDone(true)
-        }, 900)
+        }, Math.round(900 * motionSpeed))
       }
 
       const sessionBody =
